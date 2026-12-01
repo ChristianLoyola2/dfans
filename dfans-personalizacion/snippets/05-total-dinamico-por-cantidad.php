@@ -2,7 +2,7 @@
 /**
  * Snippet #5: Total dinámico por cantidad - D'Fans
  * Alcance: global · prioridad 10
- * Exportado de Code Snippets el 21/11/2026. La copia activa está en la base de datos.
+ * Exportado de Code Snippets el 01/12/2026. La copia activa está en la base de datos.
  */
 
 add_action('wp_footer', function () {

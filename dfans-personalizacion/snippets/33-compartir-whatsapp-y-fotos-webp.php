@@ -2,7 +2,7 @@
 /**
  * Snippet #33: D'FANS - Compartir, WhatsApp y fotos WebP
  * Alcance: global · prioridad 10
- * Exportado de Code Snippets el 21/11/2026. La copia activa está en la base de datos.
+ * Exportado de Code Snippets el 01/12/2026. La copia activa está en la base de datos.
  */
 
 /*
@@ -95,33 +95,85 @@ add_action( 'wp_footer', function () {
 		// Flechas del carrusel «Lo nuevo».
 		?>
 		<script>
-		// Miniaturas del hero: cambian la foto grande (y su enlace) por la persona elegida.
+		// Miniaturas del hero en carrusel: la foto cambia sola cada 3,5 s; si el cliente elige una,
+		// se queda 7 s y luego sigue. Un anillo en la miniatura activa muestra el tiempo que falta.
 		(function () {
 			var foto = document.querySelector('.dfans-cartelera__foto');
 			var img = foto && foto.querySelector('img');
-			var botones = document.querySelectorAll('.dfans-cartelera__elige');
-			if (!img || !botones.length) { return; }
+			var fila = document.querySelector('.dfans-cartelera__tambien');
+			var botones = Array.prototype.slice.call(document.querySelectorAll('.dfans-cartelera__elige'));
+			if (!img || !fila || !botones.length) { return; }
+			var AUTO = 3500, TRAS_ELEGIR = 7000;
+			var envoltura = foto.closest('.dfans-cartelera-wrap') || document.querySelector('.dfans-cartelera-wrap');
 			var quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			botones.forEach(function (b) {
-				// Precarga al pasar el mouse o tocar, para que el cambio sea inmediato.
-				var precargar = function () { if (!b._pre) { b._pre = new Image(); b._pre.src = b.dataset.foto; } };
-				b.addEventListener('mouseenter', precargar);
-				b.addEventListener('touchstart', precargar, { passive: true });
-				b.addEventListener('click', function () {
-					if (b.getAttribute('aria-pressed') === 'true') { return; }
-					botones.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-					precargar();
-					var poner = function () {
+			var actual = Math.max(0, botones.findIndex(function (b) { return b.getAttribute('aria-pressed') === 'true'; }));
+			var reloj = null, inicio = 0, restante = 0, oculto = document.hidden, fuera = false;
+
+			function precargar(b) { if (!b._pre) { b._pre = new Image(); b._pre.src = b.dataset.foto; } return b._pre; }
+			function anillo(b, ms) {
+				botones.forEach(function (x) { x.classList.remove('is-contando'); });
+				if (quieto) { return; }
+				b.style.setProperty('--dfans-dur', ms + 'ms');
+				void b.offsetWidth; // reinicia la animación del anillo
+				b.classList.add('is-contando');
+			}
+			function programar(ms) {
+				clearTimeout(reloj);
+				restante = ms;
+				anillo(botones[actual], ms);
+				if (quieto || oculto || fuera) { return; }
+				inicio = Date.now();
+				reloj = setTimeout(function () { elegir((actual + 1) % botones.length, false); }, ms);
+			}
+			// Sobrecarga del titular, las líneas y «ファンダム», sincronizada con cada cambio de foto.
+			function descarga() {
+				if (quieto || !envoltura) { return; }
+				envoltura.classList.remove('is-descarga');
+				void envoltura.offsetWidth;
+				envoltura.classList.add('is-descarga');
+			}
+			function elegir(i, manual) {
+				var b = botones[i];
+				descarga();
+				actual = i;
+				botones.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+				var pre = precargar(b);
+				var poner = function () {
+					if (img.getAttribute('src') !== b.dataset.foto) {
 						img.getAnimations().forEach(function (a) { a.cancel(); });
 						img.src = b.dataset.foto;
-						foto.href = b.dataset.href;
 						if (!quieto) {
 							img.animate([{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: 650, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
 						}
-					};
-					if (b._pre.complete) { poner(); } else { b._pre.onload = poner; b._pre.onerror = poner; }
-				});
+					}
+					foto.href = b.dataset.href;
+				};
+				if (pre.complete) { poner(); } else { pre.onload = poner; pre.onerror = poner; }
+				precargar(botones[(i + 1) % botones.length]); // deja lista la siguiente
+				programar(manual ? TRAS_ELEGIR : AUTO);
+			}
+			// Pausa si la portada no se ve o la pestaña está en segundo plano; luego sigue donde iba.
+			function revisar() {
+				var pausar = oculto || fuera;
+				fila.classList.toggle('is-pausado', pausar);
+				if (pausar) {
+					if (reloj) { clearTimeout(reloj); reloj = null; restante = Math.max(400, restante - (Date.now() - inicio)); }
+				} else if (!reloj && !quieto) {
+					inicio = Date.now();
+					reloj = setTimeout(function () { elegir((actual + 1) % botones.length, false); }, restante);
+				}
+			}
+			document.addEventListener('visibilitychange', function () { oculto = document.hidden; revisar(); });
+			if ('IntersectionObserver' in window) {
+				new IntersectionObserver(function (e) { fuera = !e[0].isIntersecting; revisar(); }, { threshold: 0.15 }).observe(foto.closest('.dfans-cartelera') || foto);
+			}
+			botones.forEach(function (b, i) {
+				b.addEventListener('mouseenter', function () { precargar(b); });
+				b.addEventListener('touchstart', function () { precargar(b); }, { passive: true });
+				b.addEventListener('click', function () { elegir(i, true); });
 			});
+			programar(AUTO);
+			setTimeout(descarga, 1300); // primera descarga, al terminar la entrada del titular
 		})();
 		(function () {
 			var fila = document.querySelector('.dfans-p-nuevos .wc-block-product-template');
